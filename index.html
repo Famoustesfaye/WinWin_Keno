@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>ዊን ዊን ኬኖ</title>
+<style>
+  :root { --bg:#ffffff; --fg:#1a1a1a; --cell:#f1f1f1; --red:#d32f2f; --green:#2e7d32; --blue:#1565c0; }
+  body.dark { --bg:#121212; --fg:#f5f5f5; --cell:#2a2a2a; --red:#ef5350; --green:#66bb6a; --blue:#42a5f5; }
+  body { font-family: sans-serif; background: var(--bg); color: var(--fg); margin: 0; padding: 12px; text-align: center; }
+  h1 { color: var(--red); margin: 6px 0; font-size: 24px; }
+  #top { display: flex; justify-content: space-between; align-items: center; }
+  #theme { background: none; border: 1px solid var(--red); color: var(--red); border-radius: 8px; padding: 6px 10px; }
+  #score { font-size: 20px; margin: 8px 0; }
+  #grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 10px 0; }
+  .n { padding: 8px 0; background: var(--cell); border-radius: 6px; font-size: 13px; cursor: pointer; user-select: none; }
+  .n.picked { background: var(--red); color: #fff; }
+  .n.hit { background: var(--green); color: #fff; }
+  .n.drawn { background: var(--blue); color: #fff; }
+  #play { padding: 12px 32px; font-size: 16px; border: 0; border-radius: 8px; background: var(--red); color: #fff; }
+  #msg { margin-top: 10px; min-height: 24px; }
+</style>
+</head>
+<body>
+<div id="top">
+  <h1>ዊን ዊን ኬኖ</h1>
+  <button id="theme">🌙</button>
+</div>
+<div id="score">ነጥብ፡ <b id="pts">100</b></div>
+<div>የተመረጠ፡ <span id="cnt">0</span> / <span id="max">10</span></div>
+<div id="grid"></div>
+<button id="play">ተጫወት</button>
+<div id="msg"></div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+let points = Number(localStorage.getItem('ww_points')) || 100;
+let picked = new Set();
+const grid = document.getElementById('grid');
+
+// ዳርክ ሞድ
+if (localStorage.getItem('ww_dark') === '1') document.body.classList.add('dark');
+document.getElementById('theme').onclick = () => {
+  document.body.classList.toggle('dark');
+  localStorage.setItem('ww_dark', document.body.classList.contains('dark') ? '1' : '0');
+};
+
+function maxPick() { return Math.min(10, points); }
+
+function refresh() {
+  document.getElementById('pts').textContent = points;
+  document.getElementById('cnt').textContent = picked.size;
+  document.getElementById('max').textContent = maxPick();
+  localStorage.setItem('ww_points', points);
+}
+
+for (let i = 1; i <= 80; i++) {
+  const d = document.createElement('div');
+  d.className = 'n';
+  d.textContent = i;
+  d.onclick = () => {
+    if (picked.has(i)) { picked.delete(i); d.classList.remove('picked'); }
+    else if (picked.size < maxPick()) { picked.add(i); d.classList.add('picked'); }
+    refresh();
+  };
+  grid.appendChild(d);
+}
+
+// ሽልማት በተመሳሰሉ ቁጥሮች ልክ (ለሙከራ፣ በኋላ እናስተካክለዋለን)
+const reward = [0, 0, 1, 2, 4, 8, 15, 30, 60, 100, 200];
+
+document.getElementById('play').onclick = () => {
+  const msg = document.getElementById('msg');
+  if (picked.size === 0) { msg.textContent = 'መጀመሪያ ቁጥር ምረጥ'; return; }
+
+  const cells = [...grid.children];
+  cells.forEach(c => c.classList.remove('hit', 'drawn'));
+
+  const drawn = new Set();
+  while (drawn.size < 20) drawn.add(1 + Math.floor(Math.random() * 80));
+
+  let hits = 0;
+  drawn.forEach(n => {
+    if (picked.has(n)) { hits++; cells[n - 1].classList.add('hit'); }
+    else cells[n - 1].classList.add('drawn');
+  });
+
+  const stake = picked.size;
+  const gain = reward[hits] || 0;
+  points = Math.max(0, points - stake + gain);
+
+  msg.textContent = hits + ' ተመሳሰለ። ' + (gain > 0 ? gain + ' ነጥብ አገኘህ።' : 'ምንም አላገኘህም።');
+
+  if (points === 0) {
+    msg.textContent += ' ነጥብህ አልቋል፣ እንደገና በ100 ጀምር።';
+    points = 100;
+  }
+  picked.clear();
+  refresh();
+};
+
+refresh();
+</script>
+</body>
+</html>
